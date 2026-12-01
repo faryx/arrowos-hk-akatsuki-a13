@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Copyright (C) 2026 faryx (https://github.com/faryx)
+# SPDX-License-Identifier: Apache-2.0
 # 03_adapt_trees.sh — Idempotently adapt LineageOS lineage-20 Sony akatsuki/tama-common trees for ArrowOS-HK (Android 13).
 set -euo pipefail
 
@@ -191,6 +193,29 @@ text = re.sub(
 text = re.sub(r"\n{3,}", "\n\n", text)
 path.write_text(text, encoding="utf-8")
 PYEOF
+
+# Strip LineageOS-only vendor.lineage.livedisplay HAL from device/sony/akatsuki/manifest.xml
+if [[ -f "${AKATSUKI_DIR}/manifest.xml" ]]; then
+    log "Cleaning vendor.lineage.livedisplay HAL from ${AKATSUKI_DIR}/manifest.xml..."
+    python3 - "${AKATSUKI_DIR}/manifest.xml" <<'PYEOF'
+import re
+import sys
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+path = Path(sys.argv[1])
+text = path.read_text(encoding="utf-8")
+new_text = re.sub(
+    r"\s*<hal\b[^>]*>\s*<name>vendor\.lineage\.livedisplay</name>.*?</hal>\n?",
+    "\n",
+    text,
+    flags=re.DOTALL,
+)
+if new_text != text:
+    path.write_text(new_text, encoding="utf-8")
+ET.parse(path)
+PYEOF
+fi
 
 # ---------------------------------------------------------------------------
 # (d) Adapt device/sony/tama-common

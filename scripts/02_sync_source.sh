@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Copyright (C) 2026 faryx (https://github.com/faryx)
+# SPDX-License-Identifier: Apache-2.0
 # 02_sync_source.sh — Initialize ArrowOS-HK (Android 13), install akatsuki local manifest, and sync source.
 set -euo pipefail
 

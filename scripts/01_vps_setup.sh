@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Copyright (C) 2026 faryx (https://github.com/faryx)
+# SPDX-License-Identifier: Apache-2.0
 # 01_vps_setup.sh — Prepare an Ubuntu/Debian VPS to build ArrowOS-HK (Android 13) for Sony Xperia XZ3 (akatsuki).
 set -euo pipefail
 

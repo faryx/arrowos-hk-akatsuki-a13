@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Copyright (C) 2026 faryx (https://github.com/faryx)
+# SPDX-License-Identifier: Apache-2.0
 # 04_build.sh — Compile ArrowOS-HK (Android 13) for Sony Xperia XZ3 (akatsuki) and hash output images.
 set -euo pipefail
 
@@ -109,6 +111,9 @@ log "Initializing AOSP build environment and running lunch arrow_akatsuki-${BUIL
 set +u
 # shellcheck disable=SC1091
 source build/envsetup.sh
+if [[ "${CCACHE_DISABLE:-0}" == "1" ]]; then
+    unset CCACHE_EXEC
+fi
 lunch "arrow_akatsuki-${BUILD_VARIANT}"
 
 BUILD_ARGS=()

@@ -1,5 +1,7 @@
 #
 # Copyright (C) 2018-2020 The LineageOS Project
+# Copyright (C) 2026 faryx (https://github.com/faryx)
+# SPDX-License-Identifier: Apache-2.0
 #
 # SPDX-License-Identifier: Apache-2.0
 #

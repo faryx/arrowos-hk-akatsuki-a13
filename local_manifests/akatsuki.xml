@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
+  Copyright (C) 2026 faryx (https://github.com/faryx)
+  SPDX-License-Identifier: Apache-2.0
+
   Local manifest for Sony Xperia XZ3 (akatsuki / tama / SDM845) on ArrowOS-HK (Android 13).
 
   IMPORTANT: Do NOT add <remote name="github" ... /> here.

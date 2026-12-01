@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Local manifest for Sony Xperia XZ3 (akatsuki / tama / SDM845) on ArrowOS-HK (Android 13).
+
+  IMPORTANT: Do NOT add <remote name="github" ... /> here.
+  ArrowOS-HK's arrow.xml already defines:
+    <remote name="github" fetch="https://github.com/" />
+  Redefining the same remote name causes `repo sync` to fail with a duplicate remote error.
+
+  ArrowOS-HK's manifest already includes SDM845 CAF HALs (hardware/qcom-caf/sdm845/*),
+  device/qcom/sepolicy_vndr-legacy-um, hardware/arrow/compat, hardware/google/pixel,
+  and vendor/gapps. Only the 6 Sony-specific repositories below are needed.
+-->
+<manifest>
+    <!-- Sony Xperia XZ3 device & common platform trees -->
+    <project path="device/sony/akatsuki"
+             name="LineageOS/android_device_sony_akatsuki"
+             remote="github"
+             revision="lineage-20" />
+
+    <project path="device/sony/tama-common"
+             name="LineageOS/android_device_sony_tama-common"
+             remote="github"
+             revision="lineage-20" />
+
+    <!-- Sony SDM845 kernel (Linux 4.9.227) -->
+    <project path="kernel/sony/sdm845"
+             name="LineageOS/android_kernel_sony_sdm845"
+             remote="github"
+             revision="lineage-20" />
+
+    <!-- Sony ModemConfig / telephony helper -->
+    <project path="hardware/sony/SonyOpenTelephony"
+             name="LineageOS/android_hardware_sony_SonyOpenTelephony"
+             remote="github"
+             revision="lineage-20" />
+
+    <!-- Proprietary vendor blobs -->
+    <project path="vendor/sony/akatsuki"
+             name="TheMuppets/proprietary_vendor_sony_akatsuki"
+             remote="github"
+             revision="lineage-20" />
+
+    <project path="vendor/sony/tama-common"
+             name="TheMuppets/proprietary_vendor_sony_tama-common"
+             remote="github"
+             revision="lineage-20" />
+</manifest>

@@ -2,7 +2,7 @@
 # Copyright (C) 2026 faryx (https://github.com/faryx)
 # SPDX-License-Identifier: Apache-2.0
 # 05_patch_kernel.sh — Idempotently patch Sony sdm845 (Linux 4.9.227) kernel with
-# BakaSU (v4.2.0-rc3) + SUSFS (kernel-4.9-v2), Re:Kernel, le9uo, and LZ4KDR.
+# BakaSU (main, latest) + SUSFS (kernel-4.9-v2), Re:Kernel, le9uo, and LZ4KDR.
 set -euo pipefail
 
 ROM_DIR="${ROM_DIR:-$HOME/arrow13-hk}"
@@ -12,7 +12,7 @@ usage() {
     cat <<'EOF'
 Usage: 05_patch_kernel.sh [OPTIONS]
 
-Idempotently applies BakaSU (v4.2.0-rc3) + SUSFS (kernel-4.9-v2), Re:Kernel
+Idempotently applies BakaSU (main, latest) + SUSFS (kernel-4.9-v2), Re:Kernel
 (4.9.227-adapted), le9uo (4.9.227 struct page / shrink_page_list / shrink_node_memcgs),
 and LZ4KDR (crypto_comp + zram backend for 4.9.227) to the Sony sdm845
 kernel tree, and updates arch/arm64/configs/tama_akatsuki_defconfig.
@@ -68,10 +68,15 @@ if [[ ! -d "$PATCH_DIR/BakaSU" && -d "$PATCH_DIR/ReSukiSU" ]]; then
     ln -sfn ReSukiSU "$PATCH_DIR/BakaSU"
 fi
 if [[ ! -d "$PATCH_DIR/BakaSU" ]]; then
-    log "Cloning BakaSU (v4.2.0-rc3) into ${PATCH_DIR}/BakaSU..."
-    git clone --depth 1 -b v4.2.0-rc3 https://github.com/bakakana/BakaSU.git "$PATCH_DIR/BakaSU" 2>/dev/null \
-        || git clone --depth 1 https://github.com/bakakana/BakaSU.git "$PATCH_DIR/BakaSU" 2>/dev/null \
+    log "Cloning BakaSU (main, latest) into ${PATCH_DIR}/BakaSU..."
+    git clone --depth 1 -b main https://github.com/Baka-SU/BakaSU.git "$PATCH_DIR/BakaSU" 2>/dev/null \
+        || git clone --depth 1 https://github.com/Baka-SU/BakaSU.git "$PATCH_DIR/BakaSU" 2>/dev/null \
         || die "Missing ${PATCH_DIR}/BakaSU and failed to clone."
+else
+    log "Updating BakaSU to latest main..."
+    git -C "$PATCH_DIR/BakaSU" fetch origin main --depth 1 2>/dev/null || true
+    git -C "$PATCH_DIR/BakaSU" checkout -q main 2>/dev/null || true
+    git -C "$PATCH_DIR/BakaSU" reset -q --hard origin/main 2>/dev/null || true
 fi
 if [[ ! -d "$PATCH_DIR/susfs4ksu-4.9" ]]; then
     log "Cloning susfs4ksu-4.9 (kernel-4.9-v2) into ${PATCH_DIR}/susfs4ksu-4.9..."
@@ -81,13 +86,31 @@ if [[ ! -d "$PATCH_DIR/susfs4ksu-4.9" ]]; then
 fi
 
 # ---------------------------------------------------------------------------
-# Step 1: BakaSU (v4.2.0-rc3) + SUSFS (kernel-4.9-v2) + 4.9.227 getname_flags fix
+# Step 1: BakaSU (main, latest) + SUSFS (kernel-4.9-v2) + 4.9.227 getname_flags fix
 # ---------------------------------------------------------------------------
-log "Step 1: Applying BakaSU (v4.2.0-rc3) and SUSFS (kernel-4.9-v2)..."
+log "Step 1: Applying BakaSU (main, latest) and SUSFS (kernel-4.9-v2)..."
 
+# Always refresh baked KernelSU from PATCH_DIR (picks up upstream updates)
+if [[ -d "$PATCH_DIR/BakaSU/.git" ]]; then
+    log "Refreshing BakaSU source to latest main..."
+    git -C "$PATCH_DIR/BakaSU" fetch origin main --depth 1 2>/dev/null || true
+    git -C "$PATCH_DIR/BakaSU" checkout -q main 2>/dev/null || true
+    git -C "$PATCH_DIR/BakaSU" reset -q --hard origin/main 2>/dev/null || true
+fi
 if [[ ! -d "$K/KernelSU" ]]; then
     log "Installing BakaSU into ${K}/KernelSU..."
     cp -a "$PATCH_DIR/BakaSU" "$K/KernelSU"
+else
+    log "Syncing BakaSU updates into ${K}/KernelSU..."
+    rsync -a --delete --exclude=".git/" --exclude="/.git" "$PATCH_DIR/BakaSU/" "$K/KernelSU/"
+    if [[ ! -d "$K/KernelSU/.git" ]]; then
+        log "Restoring KernelSU git metadata for version tracking..."
+        git -C "$PATCH_DIR/BakaSU" rev-parse HEAD > "$K/KernelSU/.bakasu_upstream_rev" 2>/dev/null || true
+    else
+        git -C "$K/KernelSU" fetch origin main --depth 1 2>/dev/null || true
+        git -C "$K/KernelSU" checkout -q main 2>/dev/null || true
+        git -C "$K/KernelSU" reset -q --hard origin/main 2>/dev/null || true
+    fi
 fi
 
 if [[ -d "$K/KernelSU/kernel" ]]; then
@@ -267,6 +290,59 @@ if "getname_flags" not in content:
     with open(path, "w", encoding="utf-8") as f:
         f.writelines(lines)
 PYEOF
+
+python3 - "$K/KernelSU/kernel/supercall/dispatch.c" <<'PYEOF_DISP'
+import sys
+p = sys.argv[1]
+t = open(p, encoding="utf-8").read()
+t = t.replace(
+    "    case CMD_SUSFS_SET_SUS_PATH_UID_FILTER: {",
+    "#if 0 /* 4.9 v2.3.0: no susfs_set_sus_path_uid_filter yet */\n    case CMD_SUSFS_SET_SUS_PATH_UID_FILTER: {",
+    1,
+)
+t = t.replace(
+    "    case CMD_SUSFS_SET_PRIORITY_UID_FILTER: {",
+    "#if 0 /* 4.9 v2.3.0: no susfs_set_priority_uid_filter yet */\n    case CMD_SUSFS_SET_PRIORITY_UID_FILTER: {",
+    1,
+)
+# close each guarded case: find 'susfs_set_..._uid_filter(arg);' then the next '    }' line, insert #endif
+lines = t.splitlines(keepends=True)
+for marker in ("CMD_SUSFS_SET_SUS_PATH_UID_FILTER", "CMD_SUSFS_SET_PRIORITY_UID_FILTER"):
+    for i, line in enumerate(lines):
+        if marker in line and "case" in line:
+            for j in range(i, len(lines)):
+                if lines[j].strip() == "}":
+                    lines.insert(j + 1, "#endif /* 4.9 v2.3.0 compat */\n")
+                    break
+            break
+t = "".join(lines)
+open(p, "w", encoding="utf-8").write(t)
+PYEOF_DISP
+
+# BakaSU main calls 5 SUSFS funcs missing from 4.9 v2.3.0 port; provide no-op stubs (single TU)
+python3 - "$K/KernelSU/kernel/manager/throne_tracker.c" "$K/KernelSU/kernel/selinux/sepolicy.c" <<'PYEOF_STUB'
+import sys
+decls = """/* SUSFS 4.9 v2.3.0 compat stubs: 4.9 port predates UID-filter/AVD features */
+void susfs_parse_priority_app_strings(void);
+void susfs_parse_sus_path_app_strings(void);
+int susfs_add_sus_avd_allowed_by_type(unsigned int s, unsigned int t, unsigned int c, unsigned int a);
+"""
+defs = """
+void susfs_parse_priority_app_strings(void) {}
+void susfs_parse_sus_path_app_strings(void) {}
+int susfs_add_sus_avd_allowed_by_type(unsigned int s, unsigned int t, unsigned int c, unsigned int a) { (void)s; (void)t; (void)c; (void)a; return 0; }
+"""
+for idx, path in enumerate(sys.argv[1:]):
+    t = open(path, encoding="utf-8").read()
+    if "SUSFS 4.9 v2.3.0 compat stubs" not in t:
+        lines = t.splitlines(keepends=True)
+        li = max((i for i, l in enumerate(lines[:80]) if l.startswith("#include")), default=-1)
+        lines.insert(li + 1, decls)
+        t = "".join(lines)
+        if idx == 0:
+            t += defs
+        open(path, "w", encoding="utf-8").write(t)
+PYEOF_STUB
 
 # ---------------------------------------------------------------------------
 # Step 2: Re:Kernel (Sakion-Team/Re-Kernel adapted for 4.9.227)
@@ -1235,7 +1311,6 @@ required = [
     "CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG=y",
     "CONFIG_KSU_SUSFS_OPEN_REDIRECT=y",
     "CONFIG_KSU_SUSFS_SUS_MAP=y",
-    "CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER=y",
     "CONFIG_ANON_MIN_RATIO=15",
     "CONFIG_CLEAN_LOW_RATIO=0",
     "CONFIG_CLEAN_MIN_RATIO=15",
@@ -1268,7 +1343,7 @@ PYEOF
 cat <<EOF
 
 [DONE] Kernel patch complete for ${K}.
-  - BakaSU v4.2.0-rc3 + SUSFS kernel-4.9-v2 + 4.9.227 getname_flags fix
+  - BakaSU main-latest + SUSFS kernel-4.9-v2 + 4.9.227 getname_flags fix
   - Re:Kernel (4.9.227 binder.c, binder_alloc.c, signal.c hooks)
   - le9uo working set protection (4.9.227 shrink_page_list & shrink_node_memcgs)
   - LZ4KDR (4.9.227 crypto_comp & zcomp backend)
